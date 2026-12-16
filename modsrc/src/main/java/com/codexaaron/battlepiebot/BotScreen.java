@@ -29,6 +29,7 @@ public final class BotScreen extends Screen {
             apply();
             MacroRunner.start();
             status = "Running";
+            net.minecraft.client.Minecraft.getInstance().setScreen(null);
         }).bounds(x, y, 90, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Stop"), b -> {
             MacroRunner.stop();
@@ -48,6 +49,10 @@ public final class BotScreen extends Screen {
             MacroRunner.save();
             status = "Settings saved";
         }).bounds(x + 155, y, 145, 20).build());
+        y += 27;
+        addRenderableWidget(Button.builder(Component.literal("Close"), b ->
+            net.minecraft.client.Minecraft.getInstance().setScreen(null)
+        ).bounds(x + 105, y, 90, 20).build());
     }
 
     private EditBox field(int x, int y, int w, String value) {
