@@ -51,3 +51,5 @@ jobs:
           name: battlepiebot-forge-26.1
           path: ${{ env.PROJECT_DIR }}/build/battlepiebot-release/*.jar
           if-no-files-found: error
+
+# Rebuild trigger for runtime diagnostics.
