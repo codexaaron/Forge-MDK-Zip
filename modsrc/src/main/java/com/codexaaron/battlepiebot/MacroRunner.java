@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -113,7 +114,7 @@ public final class MacroRunner {
             double x = mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / mc.getWindow().getWidth();
             double y = mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / mc.getWindow().getHeight();
             screen.mouseMoved(x, y);
-            MouseButtonEvent event = new MouseButtonEvent(x, y, 1, 0);
+            MouseButtonEvent event = new MouseButtonEvent(x, y, new MouseButtonInfo(1, 0));
             screen.mouseClicked(event, false);
             screen.mouseReleased(event);
             debug("Dispatched GUI right-click at " + x + "," + y);
@@ -131,7 +132,7 @@ public final class MacroRunner {
             double x = screenX * mc.getWindow().getGuiScaledWidth() / (double) mc.getWindow().getScreenWidth();
             double y = screenY * mc.getWindow().getGuiScaledHeight() / (double) mc.getWindow().getScreenHeight();
             screen.mouseMoved(x, y);
-            MouseButtonEvent event = new MouseButtonEvent(x, y, 0, 0);
+            MouseButtonEvent event = new MouseButtonEvent(x, y, new MouseButtonInfo(0, 0));
             screen.mouseClicked(event, false);
             screen.mouseReleased(event);
             debug("Dispatched GUI left-click at scaled coordinates " + x + "," + y);
