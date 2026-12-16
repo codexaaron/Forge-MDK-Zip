@@ -8,6 +8,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.Properties;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -35,49 +36,59 @@ public final class MacroRunner {
     public static synchronized void start() {
         if (running) return;
         running = true;
+        debug("START requested; startup delay=" + settings.startup() + "s");
         current = EXEC.schedule(MacroRunner::runCycle, millis(settings.startup()), TimeUnit.MILLISECONDS);
     }
 
     public static synchronized void stop() {
         running = false;
         if (current != null) current.cancel(true);
+        debug("STOP requested");
     }
 
     public static void emergencyStop() { stop(); }
 
     public static void sendNow(String command) {
+        debug("Send-first-command requested: " + command);
         sendCommand(command);
     }
 
     private static void runCycle() {
         try {
             if (!running) return;
+            debug("Cycle started; creating desktop Robot");
             Robot robot = new Robot();
-
-            // Original macro: tap C, right-click current cursor, then click the saved screen point.
+            debug("Robot created successfully; tapping C");
             tap(robot, KeyEvent.VK_C);
             sleep(200);
+            debug("Right-clicking current pointer position");
             robot.mousePress(InputEvent.BUTTON3_DOWN_MASK);
             robot.mouseRelease(InputEvent.BUTTON3_DOWN_MASK);
             sleep(400);
             Settings s = settings;
+            debug("Moving pointer to " + s.clickX() + "," + s.clickY());
             robot.mouseMove(s.clickX(), s.clickY());
             sleep(150);
+            debug("Left-clicking saved screen point");
             robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
             robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
             sleep(500);
+            debug("Waiting server-load delay");
             sleep(millis(settings.serverLoad()));
 
-            String[] list = settings.commands().split("\\R");
+            String[] list = settings.commands().split("\\R|\\|");
             for (int i = 0; i < list.length && running; i++) {
                 String command = list[i].trim();
                 if (!command.isEmpty()) sendCommand(command);
                 if (i + 1 < list.length) sleep(millis(settings.betweenCommands()));
             }
+            debug("Cycle finished");
         } catch (InterruptedException ignored) {
             Thread.currentThread().interrupt();
-        } catch (Exception ignored) {
-            // If desktop input is unavailable, stop rather than leave a half-running macro.
+            debug("Cycle interrupted");
+        } catch (Exception ex) {
+            debug("ERROR: " + ex.getClass().getName() + ": " + ex.getMessage());
+            for (StackTraceElement line : ex.getStackTrace()) debug(" at " + line);
             stop();
             return;
         } finally {
@@ -102,7 +113,10 @@ public final class MacroRunner {
         Minecraft.getInstance().execute(() -> {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player != null && mc.getConnection() != null) {
+                debug("Sending server command: " + safeCommand);
                 mc.getConnection().sendCommand(safeCommand);
+            } else {
+                debug("Command not sent: player or connection is null");
             }
         });
     }
@@ -114,6 +128,19 @@ public final class MacroRunner {
     private static long millis(double seconds) {
         if (!Double.isFinite(seconds)) return 0L;
         return Math.max(0L, Math.min(600_000L, (long)(seconds * 1000)));
+    }
+
+    private static void debug(String message) {
+        String line = java.time.Instant.now() + " [" + Thread.currentThread().getName() + "] " + message
+            + System.lineSeparator();
+        try {
+            Path file = Minecraft.getInstance().gameDirectory.toPath().resolve("config/battlepiebot-debug.log");
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, line, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (Exception ex) {
+            System.err.print("[BattlePieBot] " + line);
+            System.err.println("[BattlePieBot] Could not write debug log: " + ex);
+        }
     }
 
     public static synchronized void save() {
@@ -141,7 +168,7 @@ public final class MacroRunner {
         return new Settings(number(p, "startup", 3.0), number(p, "serverLoad", 1.2),
             number(p, "betweenCommands", 0.5), number(p, "betweenCycles", 1.0),
             integer(p, "clickX", 1102), integer(p, "clickY", 390),
-            p.getProperty("commands", "/claim sellblocks 100\\n/hub"));
+            p.getProperty("commands", "/claim sellblocks 100\n/hub"));
     }
 
     private static double number(Properties p, String key, double fallback) {
