@@ -98,10 +98,11 @@ public final class MacroRunner {
         String command = raw.trim();
         if (command.startsWith("/")) command = command.substring(1);
         if (command.isEmpty() || command.startsWith("/")) return;
+        final String safeCommand = command;
         Minecraft.getInstance().execute(() -> {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player != null && mc.getConnection() != null) {
-                mc.getConnection().sendCommand(command);
+                mc.getConnection().sendCommand(safeCommand);
             }
         });
     }
