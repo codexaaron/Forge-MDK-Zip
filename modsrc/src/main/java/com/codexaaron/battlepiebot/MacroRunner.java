@@ -1,19 +1,22 @@
 package com.codexaaron.battlepiebot;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
-import java.awt.Robot;
-import java.awt.event.InputEvent;
-import java.awt.event.KeyEvent;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.screens.Screen;
+
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Properties;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 public final class MacroRunner {
     public record Settings(double startup, double serverLoad, double betweenCommands,
@@ -56,22 +59,14 @@ public final class MacroRunner {
     private static void runCycle() {
         try {
             if (!running) return;
-            debug("Cycle started; creating desktop Robot");
-            Robot robot = new Robot();
-            debug("Robot created successfully; tapping C");
-            tap(robot, KeyEvent.VK_C);
+            debug("Cycle started; dispatching Minecraft-native input");
+            tapC();
             sleep(200);
-            debug("Right-clicking current pointer position");
-            robot.mousePress(InputEvent.BUTTON3_DOWN_MASK);
-            robot.mouseRelease(InputEvent.BUTTON3_DOWN_MASK);
+            rightClickAtCurrentPointer();
             sleep(400);
             Settings s = settings;
-            debug("Moving pointer to " + s.clickX() + "," + s.clickY());
-            robot.mouseMove(s.clickX(), s.clickY());
-            sleep(150);
-            debug("Left-clicking saved screen point");
-            robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
-            robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+            debug("Clicking Minecraft GUI at saved screen point " + s.clickX() + "," + s.clickY());
+            leftClickAtScreenPoint(s.clickX(), s.clickY());
             sleep(500);
             debug("Waiting server-load delay");
             sleep(millis(settings.serverLoad()));
@@ -99,10 +94,57 @@ public final class MacroRunner {
         }
     }
 
-    private static void tap(Robot robot, int keyCode) throws InterruptedException {
-        robot.keyPress(keyCode);
-        robot.keyRelease(keyCode);
-        sleep(60);
+    private static void tapC() throws InterruptedException {
+        runOnClient(() -> {
+            KeyMapping.click(InputConstants.getKey("key.keyboard.c"));
+            debug("Triggered Minecraft key mapping for C");
+        });
+    }
+
+    private static void rightClickAtCurrentPointer() throws InterruptedException {
+        runOnClient(() -> {
+            Minecraft mc = Minecraft.getInstance();
+            Screen screen = mc.screen;
+            if (screen == null) {
+                debug("Right-click skipped: no Minecraft GUI screen is open");
+                return;
+            }
+            double x = mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / mc.getWindow().getWidth();
+            double y = mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / mc.getWindow().getHeight();
+            screen.mouseMoved(x, y);
+            screen.mouseClicked(x, y, 1);
+            screen.mouseReleased(x, y, 1);
+            debug("Dispatched GUI right-click at " + x + "," + y);
+        });
+    }
+
+    private static void leftClickAtScreenPoint(int screenX, int screenY) throws InterruptedException {
+        runOnClient(() -> {
+            Minecraft mc = Minecraft.getInstance();
+            Screen screen = mc.screen;
+            if (screen == null) {
+                debug("Left-click skipped: no Minecraft GUI screen is open");
+                return;
+            }
+            double x = screenX * mc.getWindow().getGuiScaledWidth() / (double) mc.getWindow().getScreenWidth();
+            double y = screenY * mc.getWindow().getGuiScaledHeight() / (double) mc.getWindow().getScreenHeight();
+            screen.mouseMoved(x, y);
+            screen.mouseClicked(x, y, 0);
+            screen.mouseReleased(x, y, 0);
+            debug("Dispatched GUI left-click at scaled coordinates " + x + "," + y);
+        });
+    }
+
+    private static void runOnClient(Runnable action) throws InterruptedException {
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<RuntimeException> failure = new AtomicReference<>();
+        Minecraft.getInstance().execute(() -> {
+            try { action.run(); }
+            catch (RuntimeException ex) { failure.set(ex); }
+            finally { latch.countDown(); }
+        });
+        if (!latch.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Minecraft client thread did not respond");
+        if (failure.get() != null) throw failure.get();
     }
 
     private static void sendCommand(String raw) {
@@ -168,7 +210,7 @@ public final class MacroRunner {
         return new Settings(number(p, "startup", 3.0), number(p, "serverLoad", 1.2),
             number(p, "betweenCommands", 0.5), number(p, "betweenCycles", 1.0),
             integer(p, "clickX", 1102), integer(p, "clickY", 390),
-            p.getProperty("commands", "/claim sellblocks 100\n/hub"));
+            p.getProperty("commands", "/claim sellblocks 100\\n/hub"));
     }
 
     private static double number(Properties p, String key, double fallback) {
