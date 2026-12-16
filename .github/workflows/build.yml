@@ -30,7 +30,7 @@ jobs:
           cp -R modsrc/src/main/java/. "$PROJECT_DIR/src/main/java/"
           mkdir -p "$PROJECT_DIR/src/main/resources/assets/battlepiebot/lang"
           cp -R modsrc/src/main/resources/. "$PROJECT_DIR/src/main/resources/"
-          find "$PROJECT_DIR/src/main/java" -name 'ExampleMod.java' -delete
+          rm -rf "$PROJECT_DIR/src/main/java/com/example"
       - name: Configure mod metadata
         run: |
           sed -i 's/modId="examplemod"/modId="battlepiebot"/g' "$PROJECT_DIR/src/main/resources/META-INF/mods.toml"
