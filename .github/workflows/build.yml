@@ -1,5 +1,4 @@
 name: Forge 26.1 build
-
 on:
   workflow_dispatch:
   push:
@@ -7,43 +6,43 @@ on:
       - '.github/workflows/build.yml'
       - 'forge-26.1-62.0.9-mdk (1).zip'
       - 'modsrc/**'
-
 permissions:
   contents: read
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
       - name: Set up Java 25
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '25'
           cache: gradle
-
       - name: Extract Forge MDK
         run: |
           mkdir -p mdk
           unzip -q "forge-26.1-62.0.9-mdk (1).zip" -d mdk
-          echo "MDK files:"
-          find mdk -maxdepth 3 -type f | sort | head -80
           BUILD_FILE="$(find mdk -maxdepth 4 -name build.gradle -print -quit)"
           test -n "$BUILD_FILE"
           echo "PROJECT_DIR=$(dirname "$BUILD_FILE")" >> "$GITHUB_ENV"
-
+      - name: Install BattlePie Bot sources
+        run: |
+          cp -R modsrc/src/main/java/. "$PROJECT_DIR/src/main/java/"
+          mkdir -p "$PROJECT_DIR/src/main/resources/assets/battlepiebot/lang"
+          cp -R modsrc/src/main/resources/. "$PROJECT_DIR/src/main/resources/"
+      - name: Configure mod metadata
+        run: |
+          sed -i 's/modId="examplemod"/modId="battlepiebot"/g' "$PROJECT_DIR/src/main/resources/META-INF/mods.toml"
+          sed -i 's/#\?mod_id=examplemod/mod_id=battlepiebot/g' "$PROJECT_DIR/gradle.properties" || true
       - name: Build mod
         run: |
           cd "$PROJECT_DIR"
           chmod +x ./gradlew
           ./gradlew --no-daemon build
-
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: forge-26.1-build
+          name: battlepiebot-forge-26.1
           path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
           if-no-files-found: error
