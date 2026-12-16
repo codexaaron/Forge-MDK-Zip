@@ -34,15 +34,20 @@ jobs:
       - name: Configure mod metadata
         run: |
           sed -i 's/modId="examplemod"/modId="battlepiebot"/g' "$PROJECT_DIR/src/main/resources/META-INF/mods.toml"
+          sed -i 's/dependencies\.examplemod/dependencies.battlepiebot/g' "$PROJECT_DIR/src/main/resources/META-INF/mods.toml"
+          sed -i 's/displayName="Example Mod"/displayName="BattlePie Bot"/g' "$PROJECT_DIR/src/main/resources/META-INF/mods.toml"
+          sed -i 's/Example mod description./BattlePie Bot in-game macro controller./g' "$PROJECT_DIR/src/main/resources/META-INF/mods.toml"
           sed -i 's/#\?mod_id=examplemod/mod_id=battlepiebot/g' "$PROJECT_DIR/gradle.properties" || true
       - name: Build mod
         run: |
           cd "$PROJECT_DIR"
           chmod +x ./gradlew
           ./gradlew --no-daemon build
+          mkdir -p build/battlepiebot-release
+          cp build/libs/*.jar build/battlepiebot-release/battlepiebot-forge-26.1.jar
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
           name: battlepiebot-forge-26.1
-          path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
+          path: ${{ env.PROJECT_DIR }}/build/battlepiebot-release/*.jar
           if-no-files-found: error
