@@ -4,12 +4,9 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
-import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-import net.minecraftforge.common.MinecraftForge;
 import org.lwjgl.glfw.GLFW;
 
 @Mod(BattlePieBot.MOD_ID)
@@ -23,8 +20,8 @@ public final class BattlePieBot {
     );
 
     public BattlePieBot() {
-        FMLJavaModLoadingContext.get().getModEventBus().addListener(BattlePieBot::registerKeys);
-        MinecraftForge.EVENT_BUS.addListener(this::onClientTick);
+        RegisterKeyMappingsEvent.BUS.addListener(BattlePieBot::registerKeys);
+        TickEvent.ClientTickEvent.Post.BUS.addListener(this::onClientTick);
     }
 
     private static void registerKeys(RegisterKeyMappingsEvent event) {
